@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat Basique avec Albert</title>
+    <title>Chat avec Albert</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,39 +48,24 @@
     <div class="container mx-auto max-w-4xl p-4 h-screen flex flex-col">
         
         <!-- En-tête -->
-        <header class="bg-white rounded-lg shadow-sm p-6 mb-4">
-            <h1 class="text-2xl font-bold text-gray-800 text-center">💬 Chat avec Albert</h1>
-            <p class="text-gray-600 text-center mt-2">Votre assistant IA éducatif</p>
-        </header>
-
-        <!-- Configuration API -->
-        <div class="bg-white rounded-lg shadow-sm p-4 mb-4">
-            <div class="flex flex-col md:flex-row gap-4">
-                <div class="flex-1">
-                    <label for="api-key" class="block text-sm font-medium text-gray-700 mb-2">
-                        🔑 Clé API Albert XXX
-                    </label>
-                    <input 
-                        type="password" 
-                        id="api-key" 
-                        placeholder="Collez votre clé API ici..."
-                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                </div>
-                <div class="md:w-48">
-                    <label for="model-select" class="block text-sm font-medium text-gray-700 mb-2">
-                        🤖 Modèle
-                    </label>
-                    <select 
-                        id="model-select" 
-                        disabled
-                        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                    >
-                        <option>Entrez votre clé API d'abord</option>
-                    </select>
-                </div>
+        <header class="bg-white rounded-lg shadow-sm p-6 mb-4 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-gray-800">💬 Chat avec Albert</h1>
+                <p class="text-gray-600 text-sm mt-1">Votre assistant IA éducatif souverain</p>
             </div>
-        </div>
+            <div class="w-full md:w-64">
+                <label for="model-select" class="block text-xs font-medium text-gray-500 mb-1">
+                    🤖 Modèle actif
+                </label>
+                <select 
+                    id="model-select" 
+                    disabled
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
+                >
+                    <option>Chargement des modèles...</option>
+                </select>
+            </div>
+        </header>
 
         <!-- Zone de Chat -->
         <div class="flex-1 bg-white rounded-lg shadow-sm flex flex-col overflow-hidden">
@@ -93,8 +78,7 @@
                     </div>
                     <div class="bg-gray-100 p-3 rounded-lg rounded-tl-none max-w-md">
                         <p class="text-gray-800">
-                            Bonjour ! Je suis Albert, votre assistant IA. 
-                            Entrez votre clé API pour commencer à discuter !
+                            Bonjour ! Je suis Albert, votre assistant IA. Posez-moi votre question ci-dessous !
                         </p>
                     </div>
                 </div>
@@ -122,7 +106,7 @@
                     <input 
                         type="text" 
                         id="message-input" 
-                        placeholder="Tapez votre message..."
+                        placeholder="Connexion en cours..."
                         disabled
                         class="flex-1 px-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
                     >
@@ -140,28 +124,9 @@
     </div>
 
     <script>
-        // ==========================================
-        // CONFIGURATION - MODIFIEZ ICI
-        // ==========================================
+        // URL de votre Worker Cloudflare (sans slash à la fin)
+        const API_BASE_URL = 'https://relais-albert.samymodeliar.workers.dev';
         
-        // Option 1: Proxy public (recommandé - évite les problèmes CORS)
-        //const API_BASE_URL = 'https://proxy.educ-ai.fr';
-        
-        // Option 2: Votre propre proxy local (si vous avez déployé le proxy)
-        // const API_BASE_URL = 'http://localhost:3000';
-        
-        // Option 3: API directe (peut avoir des problèmes CORS en local)
-         //const API_BASE_URL = 'https://albert.api.etalab.gouv.fr';
-
-        // Option 4 devworker
-        const API_BASE_URL = 'https://relais-albert.samymodeliar.workers.dev/';
-        
-        // ==========================================
-        // CODE PRINCIPAL - NE PAS MODIFIER
-        // ==========================================
-        
-        // Éléments DOM
-        const apiKeyInput = document.getElementById('api-key');
         const modelSelect = document.getElementById('model-select');
         const chatWindow = document.getElementById('chat-window');
         const chatForm = document.getElementById('chat-form');
@@ -169,32 +134,31 @@
         const sendButton = document.getElementById('send-button');
         const typingIndicator = document.getElementById('typing-indicator');
         
-        // Variables globales
-        let apiKey = '';
         let conversationHistory = [];
         
-        // Fonction pour afficher un message
         function displayMessage(message, isUser = false) {
             const messageDiv = document.createElement('div');
             messageDiv.className = 'flex items-start space-x-3';
             
+            const formattedMessage = message
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/\n/g, "<br>");
+
             if (isUser) {
                 messageDiv.className += ' flex-row-reverse space-x-reverse';
                 messageDiv.innerHTML = `
-                    <div class="bg-gray-200 text-gray-800 p-2 rounded-full">
-                        👤
-                    </div>
-                    <div class="bg-blue-500 text-white p-3 rounded-lg rounded-tr-none max-w-md">
-                        <p>${message}</p>
+                    <div class="bg-gray-200 text-gray-800 p-2 rounded-full">👤</div>
+                    <div class="bg-blue-500 text-white p-3 rounded-lg rounded-tr-none max-w-xl">
+                        <p>${formattedMessage}</p>
                     </div>
                 `;
             } else {
                 messageDiv.innerHTML = `
-                    <div class="bg-blue-500 text-white p-2 rounded-full">
-                        🤖
-                    </div>
-                    <div class="bg-gray-100 p-3 rounded-lg rounded-tl-none max-w-md">
-                        <p class="text-gray-800">${message}</p>
+                    <div class="bg-blue-500 text-white p-2 rounded-full">🤖</div>
+                    <div class="bg-gray-100 text-gray-800 p-3 rounded-lg rounded-tl-none max-w-xl">
+                        <p>${formattedMessage}</p>
                     </div>
                 `;
             }
@@ -202,140 +166,74 @@
             chatWindow.appendChild(messageDiv);
             chatWindow.scrollTop = chatWindow.scrollHeight;
         }
-        
-        // Fonction pour afficher une erreur
-        function displayError(error) {
-            displayMessage(`❌ <strong>Erreur:</strong> ${error}`, false);
-        }
-        
-        // Fonction pour charger les modèles
+
+        // Chargement automatique des modèles au démarrage
         async function loadModels() {
-            if (!apiKey) return;
-            
             try {
-                modelSelect.innerHTML = '<option>Chargement...</option>';
-                
-                const response = await fetch(`${API_BASE_URL}/v1/models`, {
-                    headers: {
-                        'Authorization': `Bearer ${apiKey}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-                
+                const response = await fetch(`${API_BASE_URL}/v1/models`);
                 if (!response.ok) {
-                    throw new Error(`Erreur ${response.status}: ${response.statusText}`);
+                    throw new Error(`Erreur serveur (${response.status})`);
                 }
-                
                 const data = await response.json();
-                const models = data.data || [];
                 
                 modelSelect.innerHTML = '';
+                const models = data.data || [];
+                
+                if (models.length === 0) {
+                    throw new Error('Aucun modèle disponible');
+                }
+
                 models.forEach(model => {
                     const option = document.createElement('option');
                     option.value = model.id;
                     option.textContent = model.id;
                     modelSelect.appendChild(option);
                 });
-                
-                if (models.length > 0) {
-                    modelSelect.disabled = false;
-                    messageInput.disabled = false;
-                    sendButton.disabled = false;
-                    displayMessage('✅ Connexion réussie ! Vous pouvez maintenant discuter.', false);
-                } else {
-                    throw new Error('Aucun modèle disponible');
-                }
-                
+
+                // Déblocage immédiat de l'interface
+                modelSelect.disabled = false;
+                messageInput.disabled = false;
+                sendButton.disabled = false;
+                messageInput.placeholder = 'Tapez votre message...';
+                messageInput.focus();
+
             } catch (error) {
-                console.error('Erreur lors du chargement des modèles:', error);
-                displayError(`Impossible de charger les modèles: ${error.message}`);
-                modelSelect.innerHTML = '<option>Erreur de chargement</option>';
+                console.error(error);
+                modelSelect.innerHTML = '<option>Erreur de connexion</option>';
+                displayMessage(`⚠️ Impossible de joindre Albert (${error.message}). Vérifiez que votre Worker Cloudflare est bien déployé et que la variable ALBERT_API_KEY est configurée.`);
             }
         }
-        
-        // Fonction pour envoyer un message
-        async function sendMessage(message) {
-            if (!message.trim() || !apiKey || !modelSelect.value) return;
+
+        // Envoi d'un message
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const userMessage = messageInput.value.trim();
+            if (!userMessage) return;
+
+            displayMessage(userMessage, true);
+            conversationHistory.push({ role: 'user', content: userMessage });
             
-            // Afficher le message de l'utilisateur
-            displayMessage(message, true);
-            conversationHistory.push({ role: 'user', content: message });
-            
-            // Afficher l'indicateur de frappe
-            typingIndicator.classList.remove('hidden');
-            chatWindow.scrollTop = chatWindow.scrollHeight;
-            
-            // Désactiver l'interface
+            messageInput.value = '';
             messageInput.disabled = true;
             sendButton.disabled = true;
-            
+            typingIndicator.classList.remove('hidden');
+
             try {
                 const response = await fetch(`${API_BASE_URL}/v1/chat/completions`, {
                     method: 'POST',
                     headers: {
-                        'Authorization': `Bearer ${apiKey}`,
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
                         model: modelSelect.value,
-                        messages: conversationHistory,
-                        max_tokens: 1000,
-                        temperature: 0.7
+                        messages: conversationHistory
                     })
                 });
-                
+
                 if (!response.ok) {
-                    throw new Error(`Erreur ${response.status}: ${response.statusText}`);
+                    throw new Error(`Erreur API (${response.status})`);
                 }
-                
+
                 const data = await response.json();
-                const aiMessage = data.choices[0].message.content;
+                const assistantReply = data.choices[0].message.content;
                 
-                // Afficher la réponse d'Albert
-                displayMessage(aiMessage, false);
-                conversationHistory.push({ role: 'assistant', content: aiMessage });
-                
-            } catch (error) {
-                console.error('Erreur lors de l\'envoi du message:', error);
-                displayError(`Erreur lors de la communication: ${error.message}`);
-            } finally {
-                // Réactiver l'interface
-                typingIndicator.classList.add('hidden');
-                messageInput.disabled = false;
-                sendButton.disabled = false;
-                messageInput.focus();
-            }
-        }
-        
-        // Gestionnaires d'événements
-        apiKeyInput.addEventListener('input', (e) => {
-            apiKey = e.target.value.trim();
-            if (apiKey) {
-                loadModels();
-            } else {
-                modelSelect.disabled = true;
-                messageInput.disabled = true;
-                sendButton.disabled = true;
-                modelSelect.innerHTML = '<option>Entrez votre clé API d\'abord</option>';
-            }
-        });
-        
-        chatForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const message = messageInput.value.trim();
-            if (message) {
-                messageInput.value = '';
-                sendMessage(message);
-            }
-        });
-        
-        // Focus automatique sur le champ de saisie
-        messageInput.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                chatForm.dispatchEvent(new Event('submit'));
-            }
-        });
-    </script>
-</body>
-</html>
